@@ -2,7 +2,7 @@
 // Base card
 // ---------------------------------------------------------------------------
 import { svgIcon } from "./icons.js";
-import { esc, intlLocale, t } from "./strings.js";
+import { durationText, esc, intlLocale, t } from "./strings.js";
 import { itemOf, statusOf } from "./states.js";
 import { startOfDay } from "./durations.js";
 import { fitScene, sceneSvg, wallsSvg } from "./banner-scene.js";
@@ -102,13 +102,9 @@ export class OpeningBase extends HTMLElement {
     return intlLocale(this._hass, this._config);
   }
 
-  // A duration in minutes, in words: "4 min", "1 h 20 min", "2 d".
+  // A duration in minutes, as the duration_format option writes it.
   _dur(min) {
-    const m = Math.floor(min);
-    if (m < 60) return this._t("dur_m", { m: Math.max(1, m) });
-    if (m >= 1440) return this._t("dur_d", { d: Math.floor(m / 1440) });
-    const h = Math.floor(m / 60);
-    return m % 60 ? this._t("dur_hm", { h, m: m % 60 }) : this._t("dur_h", { h });
+    return durationText((k, vars) => this._t(k, vars), min, this._config.duration_format);
   }
 
   // "Open for 14 min", "Locked just now".

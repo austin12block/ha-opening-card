@@ -227,6 +227,7 @@ open_alert: 15
 | `show_title` | all | `true` | Show the title in the header |
 | `show_subtitle` | all | `true` | Show the line under the title (how long it has been in its state; the number of openings tracked) |
 | `illustration_theme` | all | `auto` | Day or night picture: `auto` (night with a dark Home Assistant theme, day with a light one), `day` or `night` |
+| `duration_format` | all | `long` | How durations are written: `long` (*2 days*, *1 hour 20 mins*, *5 mins*) or `short` (*2d*, *1h 20m*, *5m*). Languages whose words change with the sentence (Slavic languages, Greek, Romanian, Latvian) keep abbreviations in `long` |
 | `language` | all | Auto | Force language: `fr`, `en`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from Home Assistant) |
 
 ## Screenshots

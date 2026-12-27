@@ -118,7 +118,7 @@ test("locked and unlocked count from the lock's last change, not the contact's",
   const h = makeHass();
   h.states["lock.front_door"] = { ...h.states["lock.front_door"], last_changed: at(2) };
   h.states["binary_sensor.front_door"] = { ...h.states["binary_sensor.front_door"], last_changed: at(240) };
-  assert.match(html(newCard(oc.OpeningCard, { entity: "binary_sensor.front_door", lock: "lock.front_door" }, h)), /Locked for 2 min/);
+  assert.match(html(newCard(oc.OpeningCard, { entity: "binary_sensor.front_door", lock: "lock.front_door" }, h)), /Locked for 2 mins/);
 });
 
 test("a window handle reporting tilted turns an open window into a tilted one", () => {
@@ -180,7 +180,7 @@ test("full card: banner, alert, tiles, lock buttons and today's timeline", async
   const out = html(card);
   assert.match(out, /class="banner/);
   assert.match(out, /class="badge crit"/);
-  assert.match(out, /Open for 14 min, over the 10 min limit/);
+  assert.match(out, /Open for 14 mins, over the limit of 10 mins/);
   assert.match(out, /Contact[\s\S]*Lock[\s\S]*Unlocked[\s\S]*Battery[\s\S]*18 %/);
   // Open: no Lock button (see below), the History one stays.
   assert.doesNotMatch(out, /data-action="lock"/);
@@ -314,6 +314,21 @@ test("any opening takes a light or a switch; an unavailable one has no button", 
   assert.match(gone, /aria-label="Light: Unavailable"/);
   assert.doesNotMatch(gone, /data-action="light"/);
   assert.doesNotMatch(html(newCard(oc.OpeningCard, { entity: "binary_sensor.front_door" }, h)), /data-action="light"/);
+});
+
+test("durations are written in words, or in shorthand with duration_format: short", () => {
+  const text = (min, config) => newCard(oc.OpeningCard, { entity: "binary_sensor.front_door", ...config })._dur(min);
+  const all = (config) => [0, 5, 60, 80, 120, 1439, 1440, 2900].map((min) => text(min, config));
+  assert.deepEqual(all({}), ["1 min", "5 mins", "1 hour", "1 hour 20 mins", "2 hours", "23 hours 59 mins", "1 day", "2 days"]);
+  assert.deepEqual(all({ duration_format: "short" }), ["1m", "5m", "1h", "1h 20m", "2h", "23h 59m", "1d", "2d"]);
+  assert.equal(text(61, {}), "1 hour 1 min");
+  assert.equal(text(2900, { language: "de" }), "2 Tagen");
+  assert.equal(text(80, { language: "fr", duration_format: "short" }), "1h 20m");
+  assert.equal(text(80, { language: "cs" }), "1 h 20 min");
+  const overview = newCard(oc.OpeningOverviewCard, { duration_format: "short" });
+  assert.match(html(overview), /Open for 14m/);
+  assert.equal(oc.fromForm(oc.toForm({ entity: "x" }), {}).duration_format, undefined);
+  assert.equal(oc.fromForm({ entity: "x", duration_format: "short" }, {}).duration_format, "short");
 });
 
 test("history is asked again after a state change at most once a minute", async () => {
@@ -510,7 +525,7 @@ test("overview with its own list keeps the lock of each opening; journal card", 
   const card = newCard(oc.OpeningOverviewCard, { entities: [{ entity: "binary_sensor.front_door", lock: "lock.front_door" }, "binary_sensor.kitchen_window"], show_journal: false }, h);
   const out = html(card);
   assert.doesNotMatch(out, /role="tablist"/);
-  assert.match(out, /Front door[\s\S]*Locked for 8 min/);
+  assert.match(out, /Front door[\s\S]*Locked for 8 mins/);
   const journal = newCard(oc.OpeningJournalCard, { entities: ["binary_sensor.front_door"] }, h);
   await tick();
   await tick();

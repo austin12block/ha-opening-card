@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 import { ALL_TYPES } from "./opening-types.js";
 import { SORTS } from "./states.js";
-import { lang, t } from "./strings.js";
+import { DURATION_FORMATS, durationText, lang, t } from "./strings.js";
 import { STRINGS } from "./i18n/strings.js";
 
 export const LANGUAGES = [
@@ -83,12 +83,17 @@ export const COMMON_FIELDS = (tr) => [
     selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } },
   },
   {
+    // Each format is named by an example of itself.
+    name: "duration_format",
+    selector: { select: { mode: "dropdown", options: DURATION_FORMATS.map((v) => ({ value: v, label: [2880, 180, 5].map((min) => durationText(tr, min, v)).join(", ") })) } },
+  },
+  {
     name: "language",
     selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } },
   },
 ];
 // Toggles and their defaults: a value at its default stays out of the YAML.
-export const DEFAULTS = { zoom: true, show_history: true, confirm: true, show_journal: true, include_covers: true, open_alert: 10, default_tab: "openings", default_filter: "all", sort: "status" };
+export const DEFAULTS = { zoom: true, show_history: true, confirm: true, show_journal: true, include_covers: true, open_alert: 10, default_tab: "openings", default_filter: "all", sort: "status", duration_format: "long" };
 
 export const toForm = (config) => {
   const data = { ...DEFAULTS, ...config };
@@ -148,7 +153,7 @@ export class OpeningEditorBase extends HTMLElement {
     // The schema carries translated option labels: it is set again when they change too, e.g. once the language's
     // translations have loaded after a first render in English, with new label and helper functions so that the
     // field names and helpers are translated again as well.
-    const tr = (k) => t(this._hass, this._config, k);
+    const tr = (k, vars) => t(this._hass, this._config, k, vars);
     const schema = [...this._fields(tr), ...COMMON_FIELDS(tr)];
     const schemaKey = JSON.stringify([lang(this._hass, this._config), schema, tr("e_entity"), tr("h_open_alert")]);
     if (schemaKey !== this._schemaKey) {

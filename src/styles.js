@@ -146,7 +146,8 @@ export const LIST_STYLE = `
   .thumb.sm { width: 44px; height: 34px; border-radius: 8px; }
   .dtxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .dname { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dstate { font-size: 12px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The duration wraps rather than losing its end ("Open for 3 hours 20 min"). */
+  .dstate { font-size: 12px; font-weight: 500; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
   .ro { align-self: flex-start; font-size: 10px; color: var(--secondary-text-color); background: color-mix(in srgb, var(--primary-text-color, #212121) 8%, transparent);
         border-radius: 5px; padding: 1px 5px; }
   .empty { font-size: 13px; color: var(--secondary-text-color); }

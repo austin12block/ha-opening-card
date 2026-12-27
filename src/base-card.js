@@ -4,7 +4,7 @@
 import { svgIcon } from "./icons.js";
 import { durationText, esc, intlLocale, t } from "./strings.js";
 import { itemOf, statusOf } from "./states.js";
-import { startOfDay } from "./durations.js";
+import { DAY_MS, timelineOf, timelineStart } from "./durations.js";
 import { fitScene, sceneSvg, wallsSvg } from "./banner-scene.js";
 import { openingSvg } from "./illustrations.js";
 import { BASE_STYLE } from "./styles.js";
@@ -159,13 +159,15 @@ export class OpeningBase extends HTMLElement {
     if (opened) this.shadowRoot.querySelector(".modal .primary")?.focus?.({ preventScroll: true });
   }
 
-  // Today's history of the given entities, fetched once and again after a state change or five minutes. Null until
+  // The timeline's history of the given entities (today's, or the past 24 hours'), fetched once and again after a state change or five minutes. Null until
   // it is in (or when Home Assistant gives no websocket, as in a preview).
   _history(ids) {
     const h = this._hass;
     if (!h?.callWS || !ids.length) return null;
-    const start = startOfDay(Date.now());
-    const key = `${ids.join(",")}|${start}`;
+    const start = timelineStart(this._config, Date.now());
+    // The past 24 hours move on all the time: one key for them all, what is held always starts early enough.
+    const range = timelineOf(this._config) === "past_24h" ? "past_24h" : start;
+    const key = `${ids.join(",")}|${range}`;
     const stamp = ids.map((id) => h.states[id]?.last_changed).join("|");
     const c = this._hist;
     const age = c ? Date.now() - c.at : Number.POSITIVE_INFINITY;
@@ -195,7 +197,24 @@ export class OpeningBase extends HTMLElement {
     return c?.key === key ? c.data : null;
   }
 
-  _axis(cls = "") {
+  // A string of the timeline, in its wording for the past 24 hours when that is what it shows.
+  _tl(key) {
+    return this._t(timelineOf(this._config) === "past_24h" ? `${key}_24h` : key);
+  }
+
+  // The hours under the bar: every six hours of the day, or where those fall in the past 24 hours.
+  _axis(start, cls = "") {
+    if (timelineOf(this._config) === "past_24h") {
+      const marks = [];
+      const at = new Date(start);
+      at.setHours(Math.ceil(at.getHours() / 6) * 6, 0, 0, 0);
+      if (at.getTime() < start) at.setHours(at.getHours() + 6);
+      for (; at.getTime() <= start + DAY_MS; at.setHours(at.getHours() + 6)) {
+        const pct = (((at.getTime() - start) / DAY_MS) * 100).toFixed(2);
+        marks.push(`<span style="left:${pct}%;transform:translateX(-${pct}%)">${String(at.getHours()).padStart(2, "0")}:00</span>`);
+      }
+      return `<div class="axis rolling ${cls}" aria-hidden="true"><div>${marks.join("")}</div></div>`;
+    }
     const labels = [0, 6, 12, 18, 24].map((h) => `<span>${String(h).padStart(2, "0")}:00</span>`).join("");
     return `<div class="axis ${cls}" aria-hidden="true">${labels}</div>`;
   }

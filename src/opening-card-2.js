@@ -4,7 +4,7 @@
 import { ICONS, svgIcon, typeIcon } from "./icons.js";
 import { esc } from "./strings.js";
 import { autoEntities, canUnlatch, coverActions, isAjar } from "./states.js";
-import { dayOf, fmtTime, startOfDay } from "./durations.js";
+import { DAY_MS, dayOf, fmtTime, startOfDay, timelineOf, timelineStart } from "./durations.js";
 import { PLACES } from "./banner-scene.js";
 import { SCENE_STYLE } from "./illustrations.js";
 import { BANNER_STYLE, BASE_STYLE, BODY_STYLE, DIALOG_STYLE } from "./styles.js";
@@ -68,7 +68,7 @@ export class OpeningCard extends OpeningBase {
     if (!c.entity) return this._error(this._t("no_entity"));
     const [it] = this._items();
     if (!it.s) return this._error(this._t("not_found", { entity: c.entity }));
-    this._syncClock(isAjar(it.pos) || it.vib || c.show_history !== false);
+    this._syncClock(isAjar(it.pos) || it.vib || timelineOf(c) !== "hidden");
     return `<style>${BASE_STYLE}${SCENE_STYLE}${BANNER_STYLE}${BODY_STYLE}${DIALOG_STYLE}</style>
       <ha-card>${this._header(it)}${this._body(it)}</ha-card>`;
   }
@@ -167,22 +167,23 @@ export class OpeningCard extends OpeningBase {
     return unit === "W" && Math.abs(v) >= 1000 ? `${nf(v / 1000, 1)} kW` : `${nf(v, 1)} ${unit}`.trim();
   }
 
-  // ---- Today's timeline ---------------------------------------------------------
+  // ---- The timeline ---------------------------------------------------------
 
   _day(it) {
-    if (this._config.show_history === false) return "";
+    const range = timelineOf(this._config);
+    if (range === "hidden") return "";
     const hist = this._history(this._historyIds([it]));
     if (!hist) return "";
     const now = Date.now();
-    const start = startOfDay(now);
+    const start = timelineStart(this._config, now);
     const d = dayOf(hist, it, start, now);
     const opened =
       d.count === 0 && !d.spans.length
-        ? this._t("no_opening")
+        ? this._tl("no_opening")
         : this._t(d.count === 1 ? "one_opening" : "n_openings", { n: d.count, d: this._dur(Math.max(1, d.total)) });
     const head = d.vibCount ? `${opened} · ${this._vibCount(d.vibCount)}` : opened;
-    return `<div class="day"><div class="dayhead"><b>${esc(this._t("today"))}</b><span>${esc(head)}</span></div>
-      ${dayBar(d, start, now, it.st.alert)}${this._axis()}</div>`;
+    return `<div class="day"><div class="dayhead"><b>${esc(this._t(range))}</b><span>${esc(head)}</span></div>
+      ${dayBar(d, start, now, it.st.alert)}${this._axis(start)}</div>`;
   }
 
   // ---- Buttons --------------------------------------------------------------------
@@ -231,12 +232,13 @@ export class OpeningCard extends OpeningBase {
 }
 
 // The day bar: open spans in blue (the ongoing one red during an alert), unlocked spans in light amber, vibrations
-// as amber ticks on top, the time now.
+// as amber ticks on top, the time now (at the very end of the past 24 hours: not drawn).
 export const dayBar = (d, start, now, alert, thin = false) => {
-  const span = 86400000;
+  const span = DAY_MS;
+  const mark = now - start < span ? `<span class="now" style="left:${(((now - start) / span) * 100).toFixed(2)}%"></span>` : "";
   const pct = (ms) => (((ms - start) / span) * 100).toFixed(2);
   const seg = ([a, b], cls) => `<span class="seg ${cls}" style="left:${pct(a)}%;width:${(((b - a) / span) * 100).toFixed(2)}%"></span>`;
   const open = d.spans.map((s, i) => seg(s, alert && i === d.spans.length - 1 && s[1] >= now ? "crit" : ""));
   const vib = (d.vib || []).map((s) => seg(s, "vib")).join("");
-  return `<div class="bar${thin ? " thin" : ""}" aria-hidden="true">${d.unlocked.map((s) => seg(s, "unl")).join("")}${open.join("")}${vib}<span class="now" style="left:${pct(now)}%"></span></div>`;
+  return `<div class="bar${thin ? " thin" : ""}" aria-hidden="true">${d.unlocked.map((s) => seg(s, "unl")).join("")}${open.join("")}${vib}${mark}</div>`;
 };

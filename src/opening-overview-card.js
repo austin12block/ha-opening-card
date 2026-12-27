@@ -5,7 +5,7 @@ import { ICONS } from "./icons.js";
 import { frontSvg } from "./banner-scene.js";
 import { esc } from "./strings.js";
 import { autoEntities, byStatus, isAjar, sortItems } from "./states.js";
-import { dayOf, fmtTime, startOfDay } from "./durations.js";
+import { dayOf, fmtTime, timelineStart } from "./durations.js";
 import { SCENE_STYLE } from "./illustrations.js";
 import { BANNER_STYLE, BASE_STYLE, BODY_STYLE, LIST_STYLE } from "./styles.js";
 import { isNight } from "./clicks-elsewhere.js";
@@ -85,7 +85,7 @@ export class OpeningListBase extends OpeningBase {
   _journal(items) {
     const hist = this._history(this._historyIds(items));
     const now = Date.now();
-    const start = startOfDay(now);
+    const start = timelineStart(this._config, now);
     const days = items.map((it) => ({ it, d: dayOf(hist, it, start, now) }));
     let longest = null;
     let last = null;
@@ -100,14 +100,14 @@ export class OpeningListBase extends OpeningBase {
     const anyVib = items.some((i) => i.vibration);
     const loc = this._locale();
     const sum = (k, big, v, cls) => `<div class="sum ${cls}"><span class="k">${esc(this._t(k))}</span><b>${esc(big)}</b><span class="v">${esc(v)}</span></div>`;
-    const sums = `<div class="sums${anyVib ? " three" : ""}">${sum("longest", longest ? this._dur((longest.s[1] - longest.s[0]) / 60000) : "—", longest ? `${longest.it.name} · ${fmtTime(longest.s[0], loc)}` : this._t("no_opening"), "active")}${sum(
+    const sums = `<div class="sums${anyVib ? " three" : ""}">${sum("longest", longest ? this._dur((longest.s[1] - longest.s[0]) / 60000) : "—", longest ? `${longest.it.name} · ${fmtTime(longest.s[0], loc)}` : this._tl("no_opening"), "active")}${sum(
       "last",
       last ? this._t("ago", { d: this._dur((now - last.s[0]) / 60000) }) : "—",
-      last ? last.it.name : this._t("no_opening"),
+      last ? last.it.name : this._tl("no_opening"),
       "active",
     )}${
       anyVib
-        ? sum("last_vibration", lastVib ? this._t("ago", { d: this._dur((now - lastVib.s[0]) / 60000) }) : "—", lastVib ? lastVib.it.name : this._t("no_vibration"), "warn")
+        ? sum("last_vibration", lastVib ? this._t("ago", { d: this._dur((now - lastVib.s[0]) / 60000) }) : "—", lastVib ? lastVib.it.name : this._tl("no_vibration"), "warn")
         : ""
     }</div>`;
     const rows = days
@@ -118,7 +118,7 @@ export class OpeningListBase extends OpeningBase {
         ${dayBar(d, start, now, it.st.alert, true)}</div></div>`,
       )
       .join("");
-    return `<div class="content">${hist ? sums : ""}<div class="rows">${rows}</div>${this._axis("indent")}</div>`;
+    return `<div class="content">${hist ? sums : ""}<div class="rows">${rows}</div>${this._axis(start, "indent")}</div>`;
   }
 }
 

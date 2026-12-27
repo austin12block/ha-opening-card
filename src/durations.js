@@ -1,9 +1,16 @@
 // ---------------------------------------------------------------------------
-// Durations, times and today's history
+// Durations, times and the timeline's history
 // ---------------------------------------------------------------------------
 import { isAjar, lockOf, posOf, vibOn } from "./states.js";
 
 export const startOfDay = (now) => new Date(now).setHours(0, 0, 0, 0);
+
+// The timeline option: today from midnight (the default), the past 24 hours up to now, or hidden (single cards only: a
+// list without its Journal has show_journal). `show_history: false` is the former way to hide it.
+export const DAY_MS = 86400000;
+export const TIMELINES = ["today", "past_24h", "hidden"];
+export const timelineOf = (config) => (TIMELINES.includes(config.timeline) ? config.timeline : config.show_history === false ? "hidden" : "today");
+export const timelineStart = (config, now) => (timelineOf(config) === "past_24h" ? now - DAY_MS : startOfDay(now));
 
 export const TIME_FMT = {};
 export const fmtTime = (ms, locale) => {
@@ -41,7 +48,7 @@ export const contactOn = (state) => isAjar(posOf({ state }));
 export const lockOn = (state) => lockOf({ state }) === "unlocked";
 export const vibrationOn = (state) => vibOn({ state });
 
-// Count (openings started today), total open time and the spans, for one opening.
+// Count (openings started since the timeline's start), total open time and the spans, for one opening.
 export const dayOf = (hist, it, start, now) => {
   const spans = hist ? spansOf(hist[it.id], it.s, start, now, contactOn) : [];
   const unlocked = hist && it.lock ? spansOf(hist[it.lock], it.ls, start, now, lockOn) : [];

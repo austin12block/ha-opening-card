@@ -7,6 +7,7 @@
 - Opening and mini cards: a **light** next to any opening, with its state on a tile and a button that turns it on and off. The new **`light`** option takes a `light` or a `switch`; without it, the light of the opening's own device is used (a garage door opener's), and `light: false` turns it off.
 - The buttons wrap onto a second row instead of cutting their text.
 - All cards: durations are written *2 days*, *1 hour 20 mins*, *5 mins*, and the new **`duration_format: short`** option writes them *2d*, *1h 20m*, *5m*. The languages whose words change with the sentence keep their abbreviations by default.
+- All cards: the new **`timeline`** option shows `today` (the default, as before), **`past_24h`** (the 24 hours up to now, so the bar is always full) or, on the opening and mini cards, `hidden`. It replaces `show_history`; `show_history: false` still hides the timeline.
 
 ## 1.7.1 - 2026-12-27
 

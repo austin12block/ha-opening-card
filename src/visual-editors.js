@@ -3,6 +3,7 @@
 // ---------------------------------------------------------------------------
 import { ALL_TYPES } from "./opening-types.js";
 import { SORTS } from "./states.js";
+import { TIMELINES, timelineOf } from "./durations.js";
 import { DURATION_FORMATS, durationText, lang, t } from "./strings.js";
 import { STRINGS } from "./i18n/strings.js";
 
@@ -33,6 +34,12 @@ export const LANGUAGES = [
 
 export const entityField = (name, domain) => ({ name, selector: { entity: { domain } } });
 
+// The timeline's range; a list has no hidden one (its Journal has show_journal).
+export const timelineField = (tr, ranges) => ({
+  name: "timeline",
+  selector: { select: { mode: "dropdown", options: ranges.map((v) => ({ value: v, label: tr(v === "hidden" ? "timeline_hidden" : v) })) } },
+});
+
 // Options of each editor, by field: the single cards (with the mini card's detail button), the lists.
 export const SINGLE_FIELDS = (tr, mini) => [
   entityField("entity", ["binary_sensor", "sensor", "cover"]),
@@ -52,10 +59,11 @@ export const SINGLE_FIELDS = (tr, mini) => [
   entityField("pet", ["binary_sensor", "device_tracker"]),
   entityField("vibration", "binary_sensor"),
   { name: "open_alert", selector: { number: { min: 0, max: 1440, mode: "box", unit_of_measurement: "min" } } },
+  timelineField(tr, TIMELINES),
   {
     type: "grid",
     name: "",
-    schema: [...(mini ? ["zoom"] : []), "show_history", "confirm"].map((name) => ({ name, selector: { boolean: {} } })),
+    schema: [...(mini ? ["zoom"] : []), "confirm"].map((name) => ({ name, selector: { boolean: {} } })),
   },
 ];
 // The overview's default_tab and default_filter, labelled as its tabs and filters.
@@ -75,6 +83,7 @@ export const LIST_FIELDS = (overview, tr) => [
   { name: "sort", selector: { select: { mode: "dropdown", options: SORTS.map((v) => ({ value: v, label: tr(`sort_${v}`) })) } } },
   { name: "open_alert", selector: { number: { min: 0, max: 1440, mode: "box", unit_of_measurement: "min" } } },
   ...(overview ? [{ name: "columns", selector: { number: { min: 1, max: 6, mode: "slider" } } }, ...VIEW_FIELDS(tr)] : []),
+  timelineField(tr, TIMELINES.filter((v) => v !== "hidden")),
   { type: "grid", name: "", schema: [...(overview ? ["show_journal"] : []), "include_covers"].map((name) => ({ name, selector: { boolean: {} } })) },
 ];
 export const COMMON_FIELDS = (tr) => [
@@ -93,10 +102,13 @@ export const COMMON_FIELDS = (tr) => [
   },
 ];
 // Toggles and their defaults: a value at its default stays out of the YAML.
-export const DEFAULTS = { zoom: true, show_history: true, confirm: true, show_journal: true, include_covers: true, open_alert: 10, default_tab: "openings", default_filter: "all", sort: "status", duration_format: "long" };
+export const DEFAULTS = { zoom: true, confirm: true, show_journal: true, include_covers: true, open_alert: 10, default_tab: "openings", default_filter: "all", sort: "status", duration_format: "long", timeline: "today" };
 
 export const toForm = (config) => {
   const data = { ...DEFAULTS, ...config };
+  // The former show_history toggle becomes the timeline option.
+  data.timeline = timelineOf(config);
+  delete data.show_history;
   data.opening_type ??= "auto";
   data.illustration_theme ??= "auto";
   data.entities = (Array.isArray(config.entities) ? config.entities : []).map((e) => (typeof e === "string" ? e : e?.entity)).filter(Boolean);

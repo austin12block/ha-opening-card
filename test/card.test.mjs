@@ -331,6 +331,48 @@ test("durations are written in words, or in shorthand with duration_format: shor
   assert.equal(oc.fromForm({ entity: "x", duration_format: "short" }, {}).duration_format, "short");
 });
 
+test("timeline: today, the past 24 hours, or hidden", async () => {
+  const now = Date.now();
+  const ago = (h) => (now - h * 3600000) / 1000;
+  const id = "binary_sensor.front_door";
+  const show = async (Card, config) => {
+    const h = makeHass({}, { history: true, now });
+    // Open for an hour 26 hours ago (out of the window), and across its start, then for an hour 20 hours ago.
+    h.callWS = (msg) => {
+      h.ws.push(msg);
+      return Promise.resolve({ [id]: [[27, "on"], [26, "off"], [24.5, "on"], [23.5, "off"], [20, "on"], [19, "off"]].map(([t, s]) => ({ s, lu: ago(t) })) });
+    };
+    const card = newCard(Card, config, h);
+    await tick();
+    await tick();
+    return { h, card, out: html(card) };
+  };
+  const past = await show(oc.OpeningCard, { entity: id, timeline: "past_24h" });
+  assert.ok(Math.abs(Date.parse(past.h.ws[0].start_time) - (now - 86400000)) < 5000);
+  assert.match(past.out, /<b>Last 24 hours<\/b><span>1 opening · 1 hour (29|30) mins in total/);
+  assert.match(past.out, /class="seg " style="left:0\.00%;width:2\.0\d%"/);
+  assert.match(past.out, /class="seg " style="left:16\.6\d%;width:4\.17%"/);
+  assert.doesNotMatch(past.out, /class="now"/);
+  const marks = [...past.out.matchAll(/<span style="left:([\d.]+)%[^>]*>(\d\d):00/g)];
+  assert.ok(marks.length >= 4 && marks.every((m) => Number(m[1]) >= 0 && Number(m[1]) <= 100 && Number(m[2]) % 6 === 0));
+  // As time goes by the history held is kept, not dropped and asked again.
+  past.card._update();
+  assert.equal(past.h.ws.length, 1);
+
+  const today = await show(oc.OpeningCard, { entity: id });
+  assert.equal(Date.parse(today.h.ws[0].start_time), new Date(now).setHours(0, 0, 0, 0));
+  assert.match(today.out, /<b>Today<\/b>[\s\S]*class="now"[\s\S]*<span>24:00<\/span>/);
+  for (const config of [{ timeline: "hidden" }, { show_history: false }]) {
+    const hidden = await show(oc.OpeningCard, { entity: id, ...config });
+    assert.doesNotMatch(hidden.out, /class="day"/);
+    assert.equal(hidden.h.ws.length, 0);
+    assert.equal(oc.fromForm(oc.toForm({ entity: id, ...config }), {}).timeline, "hidden");
+  }
+  const journal = await show(oc.OpeningJournalCard, { entities: [id], timeline: "past_24h" });
+  assert.match(journal.out, /class="axis rolling indent"/);
+  assert.ok(Math.abs(Date.parse(journal.h.ws[0].start_time) - (now - 86400000)) < 5000);
+});
+
 test("history is asked again after a state change at most once a minute", async () => {
   const h = makeHass({}, { history: true });
   const card = newCard(oc.OpeningCard, { entity: "binary_sensor.front_door" }, h);
@@ -554,7 +596,7 @@ test("editors: form data and config, defaults left out of the YAML", () => {
   const config = { entity: "binary_sensor.front_door", lock: "lock.front_door" };
   const form = plain(oc.toForm(config));
   assert.equal(form.opening_type, "auto");
-  assert.equal(form.show_history, true);
+  assert.equal(form.timeline, "today");
   const back = plain(oc.fromForm({ ...form, open_alert: 15 }, config));
   assert.deepEqual(back, { entity: "binary_sensor.front_door", lock: "lock.front_door", open_alert: 15 });
   const list = plain(oc.fromForm({ entities: ["binary_sensor.a", "binary_sensor.b"], show_journal: true }, { entities: [{ entity: "binary_sensor.a", lock: "lock.a" }] }));

@@ -44,7 +44,7 @@ The cards read standard entities only (`binary_sensor` of the `door`, `window`, 
 - **Window handle** (a sensor reporting open / tilted / closed): a tilted window is drawn tilted and said *Tilted*
 - **Vibration** (optional, `vibration`): a vibration sensor paired with the opening — a closed door or window being shaken (knocked, forced) turns amber with a *Vibration* pill, its picture trembles between amber marks, a tile gives the last vibration, and every vibration of the day shows as an amber dot on the timeline and in the Journal
 - **Open-too-long alert**: an opening open longer than `open_alert` minutes (10 by default) turns red, its icon pulses and a line says for how long
-- **Today's timeline**: every opening of the day on a 24-hour bar (the unlocked time in amber), with their number and total open time, read from Home Assistant's history
+- **Timeline** of today, or of the past 24 hours: every opening on a 24-hour bar (the unlocked time in amber), with their number and total open time, read from Home Assistant's history
 - Tiles for the **doorbell** (time of the last ring, from an `event` or a `binary_sensor`), the **battery** (the sensor's own device's, found on its own), the **heating** (*Paused* when it went off after the window opened), the **pet** (inside or outside, for a pet flap), the **breakers** and the **power** of an electrical panel (a tripped breaker lights red in the picture; one offline is not counted as tripped)
 - **Illustrated header** (90 px, all cards): the opening large and in full colour in front of a plain wall, or in its place when it belongs to one (the entrance, the bathroom, the garage, the garden or the front of the house), by day and by night; an open door or window lets the daylight in, and its leaf travels when it opens or closes — the round icon and the status pill in the state color — green closed or locked, amber unlocked or shaken (vibration), blue open, red alert or unavailable
 - **Mini card**: the illustrated header alone, with a detail button at the top right that unfolds the full card; a click elsewhere folds it back
@@ -142,7 +142,7 @@ doorbell: event.front_doorbell
 battery: sensor.front_door_battery
 vibration: binary_sensor.front_door_vibration
 open_alert: 10
-show_history: true
+timeline: past_24h
 confirm: true
 illustration_theme: auto
 language: en
@@ -213,7 +213,7 @@ open_alert: 15
 | `pet` | card, mini | — | A pet presence (`binary_sensor` on = inside, or `device_tracker`), for a pet flap |
 | `vibration` | all | — | A vibration `binary_sensor` (on = vibration, e.g. the `vibration` class): while it reports one, a closed opening turns amber (*Vibration*, right after the alerts in the overview, counted in its pill) and its picture trembles; an open one keeps its state. A tile gives *Detected* or *Calm* with the time, and the day's vibrations are amber dots on the timeline and in the Journal (*Last vibration*) |
 | `open_alert` | all | `10` | Minutes after which an open opening turns into an alert (red, pulsing icon, alert line); `0` turns the alert off |
-| `show_history` | card, mini | `true` | Today's timeline (number of openings, total open time, 24-hour bar) |
+| `timeline` | all | `today` | The timeline (number of openings, total open time, 24-hour bar), in the Journal too: `today` from midnight to midnight, `past_24h` for the 24 hours up to now, or `hidden` (card and mini only; the overview has `show_journal`). It replaces `show_history`, whose `false` still hides it |
 | `confirm` | card, mini | `true` | Ask in a popup before unlocking or opening (unlatching) the lock, and before opening or closing a garage door or a gate; locking and stopping never ask |
 | `zoom` | mini | `true` | Detail button at the top right of the mini card: it unfolds the full card (with the same options, all of them also in the mini card's editor) and folds it back; a click outside the card folds it too. `false` removes the button |
 | `title` | overview, journal | "Openings" | Card title |

@@ -283,6 +283,39 @@ test("the cover of the sensor's own device is found for a garage door, unless th
   assert.deepEqual(buttons(newCard(oc.OpeningCard, { entity: "cover.garage_door", cover: false }, h)), []);
 });
 
+test("the light of a garage door opener is found on its device, and toggled without asking", () => {
+  const door = "cover.ratgdo_door";
+  const light = "light.ratgdo_light";
+  const base = makeHass({ [door]: { state: "closed", device_class: "garage", supported_features: 11 }, [light]: "off", "light.ratgdo_led": "on" });
+  const reg = (id, more = {}) => [id, { entity_id: id, device_id: "ratgdo", ...more }];
+  const h = { ...base, entities: { ...base.entities, ...Object.fromEntries([reg(door), reg(light), reg("light.ratgdo_led", { entity_category: "config" })]) } };
+  const card = newCard(oc.OpeningCard, { entity: door }, h);
+  assert.match(html(card), /aria-label="Light: Off"/);
+  assert.match(html(card), /data-action="light" aria-pressed="false"/);
+  click(card, { action: "light" });
+  assert.deepEqual(plain(h.calls), [["light", "turn_on", { entity_id: light }]]);
+  card.hass = { ...h, states: { ...h.states, [light]: { ...h.states[light], state: "on" } } };
+  assert.match(html(card), /aria-label="Light: On"[\s\S]*data-action="light" aria-pressed="true"/);
+  click(card, { action: "light" });
+  assert.deepEqual(plain(h.calls.at(-1)), ["light", "turn_off", { entity_id: light }]);
+  // A contact sensor of another device finds it through its cover.
+  assert.equal(oc.itemOf(h, "binary_sensor.front_door", { cover: door }).light, light);
+  assert.equal(oc.itemOf(h, door, { light: false }).light, null);
+  const two = { ...h, entities: { ...h.entities, ...Object.fromEntries([reg("light.ratgdo_led")]) } };
+  assert.equal(oc.itemOf(two, door).light, null);
+});
+
+test("any opening takes a light or a switch; an unavailable one has no button", () => {
+  const config = { entity: "binary_sensor.front_door", light: "switch.porch" };
+  const h = makeHass({ "switch.porch": "on" });
+  click(newCard(oc.OpeningCard, config, h), { action: "light" });
+  assert.deepEqual(plain(h.calls), [["switch", "turn_off", { entity_id: "switch.porch" }]]);
+  const gone = html(newCard(oc.OpeningCard, config, makeHass({ "switch.porch": "unavailable" })));
+  assert.match(gone, /aria-label="Light: Unavailable"/);
+  assert.doesNotMatch(gone, /data-action="light"/);
+  assert.doesNotMatch(html(newCard(oc.OpeningCard, { entity: "binary_sensor.front_door" }, h)), /data-action="light"/);
+});
+
 test("history is asked again after a state change at most once a minute", async () => {
   const h = makeHass({}, { history: true });
   const card = newCard(oc.OpeningCard, { entity: "binary_sensor.front_door" }, h);

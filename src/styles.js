@@ -112,7 +112,10 @@ export const BODY_STYLE = `
   .bar .now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--primary-text-color, #212121); opacity: .55; }
   .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--secondary-text-color); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .actions .btn { flex: 1 1 0; }
+  /* Equal widths, never narrower than their text: the buttons wrap instead. */
+  .actions .btn { flex: 1 1 0; min-width: min-content; max-width: 100%; }
+  .actions .btn[aria-pressed="true"] { border-color: color-mix(in srgb, var(--oc-active) 60%, transparent); background: color-mix(in srgb, var(--oc-active) 14%, transparent); }
+  .actions .btn[aria-pressed="true"] .icon { color: var(--oc-active); }
   @container oc-card (max-width: 300px) { .actions .btn span { display: none; } }
 `;
 

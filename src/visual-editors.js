@@ -43,6 +43,7 @@ export const SINGLE_FIELDS = (tr, mini) => [
   },
   entityField("lock", "lock"),
   entityField("cover", "cover"),
+  entityField("light", ["light", "switch"]),
   entityField("handle", "sensor"),
   entityField("doorbell", ["event", "binary_sensor"]),
   entityField("battery", "sensor"),

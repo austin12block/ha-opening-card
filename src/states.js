@@ -53,7 +53,7 @@ export const minutesSince = (iso, now) => {
 
 // Entities of the sensor's own device that the card uses on their own: its battery, its lock (a smart lock's door
 // sensor, a window with a locking handle) and its garage door or gate, only when it has a single one: an opener that
-// drives several doors does not tell which one the sensor watches. The registry is indexed once per registry object;
+// drives several doors does not tell which one the sensor watches; its light likewise (a garage door opener's). The registry is indexed once per registry object;
 // whether a sensor is a battery is read from its current state at each lookup, so a sensor whose state comes in late
 // is still found.
 export const _related = new WeakMap();
@@ -62,11 +62,13 @@ export const relatedOf = (hass, id, kind) => {
   if (!reg) return null;
   let map = _related.get(reg);
   if (!map) {
-    map = { sensors: {}, covers: {}, lock: {} };
+    map = { sensors: {}, covers: {}, lights: {}, lock: {} };
     for (const e of Object.values(reg)) {
       if (!e.device_id) continue;
       if (e.entity_id.startsWith("sensor.")) (map.sensors[e.device_id] ||= []).push(e.entity_id);
       if (e.entity_id.startsWith("cover.")) (map.covers[e.device_id] ||= []).push(e.entity_id);
+      // Not a hidden light, nor a status LED (a configuration entity).
+      if (e.entity_id.startsWith("light.") && !e.hidden && !e.entity_category) (map.lights[e.device_id] ||= []).push(e.entity_id);
       if (e.entity_id.startsWith("lock.")) map.lock[e.device_id] ??= e.entity_id;
     }
     _related.set(reg, map);
@@ -78,10 +80,14 @@ export const relatedOf = (hass, id, kind) => {
     const doors = (map.covers[dev] || []).filter((c) => ["garage", "gate"].includes(hass.states[c]?.attributes?.device_class));
     return doors.length === 1 ? doors[0] : null;
   }
+  if (kind === "light") {
+    const lights = (map.lights[dev] || []).filter((l) => hass.states[l]);
+    return lights.length === 1 ? lights[0] : null;
+  }
   return (map.sensors[dev] || []).find((s) => hass.states[s]?.attributes?.device_class === "battery") || null;
 };
 
-export const OPTION_KEYS = ["lock", "cover", "doorbell", "battery", "handle", "climate", "power", "pet", "breakers", "vibration", "open_alert"];
+export const OPTION_KEYS = ["lock", "cover", "light", "doorbell", "battery", "handle", "climate", "power", "pet", "breakers", "vibration", "open_alert"];
 
 // A vibration sensor (a binary sensor, on = shaking) reports a vibration.
 export const vibOn = (s) => s?.state === "on";
@@ -104,6 +110,8 @@ export const itemOf = (hass, entry, card = {}) => {
   // What drives the opening: the entity itself when it is a cover, else the device's own one for a garage door or a gate.
   const isCover = String(id).startsWith("cover.");
   const coverId = o.cover === false ? null : o.cover || (isCover ? id : type === "garage" || type === "gate" ? relatedOf(hass, id, "cover") : null);
+  // The light of the entity's device, else of the device of the cover that drives it.
+  const lightId = own("light") || (o.light === false || !coverId ? null : relatedOf(hass, coverId, "light"));
   const alert = Number(o.open_alert ?? 10);
   const vs = o.vibration ? hass.states[o.vibration] : null;
   return {
@@ -119,6 +127,8 @@ export const itemOf = (hass, entry, card = {}) => {
     lockSince: ls?.last_changed,
     cover: coverId,
     cs: coverId ? hass?.states?.[coverId] : null,
+    light: lightId,
+    lt: lightId ? hass?.states?.[lightId] : null,
     handle: o.handle || null,
     doorbell: o.doorbell || null,
     battery: own("battery"),

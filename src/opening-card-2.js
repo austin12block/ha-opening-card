@@ -101,6 +101,11 @@ export class OpeningCard extends OpeningBase {
       const key = ls === "locked" ? "s_locked" : ls === "unlocked" ? "s_unlocked" : ls === "jammed" ? "s_jammed" : "s_unavailable";
       out.push(this._tile("k_lock", this._t(key), cls, ls === "locked" ? ICONS.lock : ls === "jammed" ? ICONS.jammed : ICONS.unlock, it.lock));
     }
+    if (it.lt) {
+      const on = it.lt.state === "on";
+      const key = on ? "v_on" : it.lt.state === "off" ? "v_off" : it.lt.state === "unavailable" ? "s_unavailable" : "s_unknown";
+      out.push(this._tile("k_light", this._t(key), on ? "active" : "idle", ICONS.light, it.light));
+    }
     if (it.vs) out.push(this._vibration(it));
     const pet = it.pet && h.states[it.pet];
     if (pet) {
@@ -191,18 +196,23 @@ export class OpeningCard extends OpeningBase {
       else if (!isAjar(it.pos)) out.push(this._button("lock", ICONS.lock, "lock"));
       if (canUnlatch(it.ls) && !isAjar(it.pos)) out.push(this._button("unlatch", ICONS.door_open, "unlatch"));
     }
+    if (["on", "off"].includes(it.lt?.state)) out.push(this._button("light", ICONS.light, "k_light", it.lt.state === "on"));
     out.push(this._button("history", ICONS.history, "history"));
     return `<div class="actions">${out.join("")}</div>`;
   }
 
-  _button(action, icon, key) {
-    return `<button class="btn" data-action="${action}" aria-label="${esc(this._t(key))}">${svgIcon(icon)}<span>${esc(this._t(key))}</span></button>`;
+  // `pressed`: for a toggle, whether it is on.
+  _button(action, icon, key, pressed) {
+    const toggle = pressed === undefined ? "" : ` aria-pressed="${pressed}"`;
+    return `<button class="btn" data-action="${action}"${toggle} aria-label="${esc(this._t(key))}">${svgIcon(icon)}<span>${esc(this._t(key))}</span></button>`;
   }
 
   _action(action, _value, ev) {
     const it = this._items()[0];
     if (!it) return;
     if (action === "history") return this._moreInfo(it.id);
+    // A light or a switch: the service of its own domain.
+    if (action === "light") return this._call(it.light.split(".")[0], it.lt?.state === "on" ? "turn_off" : "turn_on", { entity_id: it.light });
     const cover = COVER_BUTTONS[action];
     if (cover) {
       const run = () => this._call("cover", cover.service, { entity_id: it.cover });

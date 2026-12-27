@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- Opening and mini cards: **Open, Stop and Close buttons** for a garage door or a gate. The card drives the new **`cover`** option, else its `entity` when it is a `cover`, else the garage door or gate of the sensor's own device; `cover: false` removes the buttons. Opening and closing ask first (`confirm`).
+
 ## 1.7.1 - 2026-12-27
 
 ### Fixes

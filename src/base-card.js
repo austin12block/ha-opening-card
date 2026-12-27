@@ -48,7 +48,7 @@ export class OpeningBase extends HTMLElement {
     if (!h || !this._config) return null;
     const ids = this._entries().flatMap((e) => {
       const it = itemOf(h, e, this._config);
-      return [it.id, it.lock, it.handle, it.doorbell, it.battery, it.climate, it.power, it.pet, it.vibration, ...it.breakers];
+      return [it.id, it.lock, it.cover, it.handle, it.doorbell, it.battery, it.climate, it.power, it.pet, it.vibration, ...it.breakers];
     });
     return [h.language, h.locale, h.themes?.darkMode, h.entities, ...ids.map((id) => id && h.states[id])];
   }

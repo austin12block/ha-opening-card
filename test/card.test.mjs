@@ -231,6 +231,58 @@ test("no Lock nor Open button while the door stands open; Unlock stays", () => {
   assert.match(closed, /data-action="lock"/);
 });
 
+const buttons = (card) => [...html(card).matchAll(/data-action="cover_(\w+)"/g)].map((m) => m[1]);
+
+test("a cover gets the buttons it supports in its present state", () => {
+  const at = (state, attributes = {}) =>
+    buttons(newCard(oc.OpeningCard, { entity: "cover.garage_door" }, makeHass({ "cover.garage_door": { state, supported_features: 11, current_position: undefined, ...attributes } })));
+  assert.deepEqual(at("closed"), ["open"]);
+  assert.deepEqual(at("open"), ["close"]);
+  assert.deepEqual(at("open", { current_position: 40 }), ["open", "close"]);
+  assert.deepEqual(at("opening"), ["stop", "close"]);
+  assert.deepEqual(at("closing"), ["open", "stop"]);
+  assert.deepEqual(at("unknown"), ["open", "stop", "close"]);
+  assert.deepEqual(at("closed", { assumed_state: true }), ["open", "stop", "close"]);
+  assert.deepEqual(at("opening", { supported_features: 3 }), ["close"]);
+  assert.deepEqual(at("unavailable"), []);
+});
+
+test("opening and closing a garage door ask first, stopping does not", () => {
+  const h = makeHass({ "cover.garage_door": { state: "closed", supported_features: 11 } });
+  const config = { entity: "binary_sensor.front_door", name: "Garage", opening_type: "garage", cover: "cover.garage_door" };
+  const card = newCard(oc.OpeningCard, config, h);
+  click(card, { action: "cover_open" });
+  assert.match(html(card), /Open Garage\?/);
+  assert.equal(h.calls.length, 0);
+  click(card, { action: "confirm_ok" });
+  assert.deepEqual(plain(h.calls), [["cover", "open_cover", { entity_id: "cover.garage_door" }]]);
+  // The buttons follow the cover, even while the contact sensor has not changed.
+  card.hass = { ...h, states: { ...h.states, "cover.garage_door": { ...h.states["cover.garage_door"], state: "opening" } } };
+  assert.deepEqual(buttons(card), ["stop", "close"]);
+  const other = newCard(oc.OpeningCard, config, h);
+  click(other, { action: "cover_stop" });
+  assert.deepEqual(plain(h.calls.at(-1)), ["cover", "stop_cover", { entity_id: "cover.garage_door" }]);
+  click(other, { action: "cover_close" });
+  assert.match(html(other), /Close Garage\?/);
+  click(other, { action: "confirm_cancel" });
+  assert.equal(h.calls.length, 2);
+  const noAsk = newCard(oc.OpeningCard, { ...config, confirm: false }, h);
+  click(noAsk, { action: "cover_close" });
+  assert.deepEqual(plain(h.calls.at(-1)), ["cover", "close_cover", { entity_id: "cover.garage_door" }]);
+});
+
+test("the cover of the sensor's own device is found for a garage door, unless there are several or it is turned off", () => {
+  const h = makeHass({ "cover.garage_door": { supported_features: 11 }, "cover.driveway_gate": { supported_features: 11 } });
+  const on = (...ids) => ({ ...h, entities: { ...h.entities, ...Object.fromEntries(ids.map((id) => [id, { entity_id: id, device_id: "front_door" }])) } });
+  const cover = (hass, card) => oc.itemOf(hass, "binary_sensor.front_door", card).cover;
+  const one = on("cover.garage_door");
+  assert.equal(cover(one, { opening_type: "garage" }), "cover.garage_door");
+  assert.equal(cover(one, {}), null);
+  assert.equal(cover(one, { opening_type: "garage", cover: false }), null);
+  assert.equal(cover(on("cover.garage_door", "cover.driveway_gate"), { opening_type: "garage" }), null);
+  assert.deepEqual(buttons(newCard(oc.OpeningCard, { entity: "cover.garage_door", cover: false }, h)), []);
+});
+
 test("history is asked again after a state change at most once a minute", async () => {
   const h = makeHass({}, { history: true });
   const card = newCard(oc.OpeningCard, { entity: "binary_sensor.front_door" }, h);

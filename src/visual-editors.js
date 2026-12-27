@@ -42,6 +42,7 @@ export const SINGLE_FIELDS = (tr, mini) => [
     selector: { select: { mode: "dropdown", options: [{ value: "auto", label: tr("type_auto") }, ...ALL_TYPES.map((v) => ({ value: v, label: tr(`y_${v}`) }))] } },
   },
   entityField("lock", "lock"),
+  entityField("cover", "cover"),
   entityField("handle", "sensor"),
   entityField("doorbell", ["event", "binary_sensor"]),
   entityField("battery", "sensor"),

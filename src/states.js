@@ -30,24 +30,43 @@ export const lockOf = (ls) => {
 // lock.open (unlatch) is in supported_features bit 1.
 export const canUnlatch = (ls) => ((Number(ls?.attributes?.supported_features) || 0) & 1) === 1;
 
+// The commands a cover takes in its present state (supported_features: 1 open, 2 close, 8 stop). Moving: stop and turn
+// back; at rest: what is left of its travel, both ways when its position is assumed, unknown or halfway.
+export const coverActions = (cs) => {
+  if (!cs || cs.state === "unavailable") return [];
+  const { supported_features, assumed_state, current_position: at } = cs.attributes || {};
+  const can = (bit) => ((Number(supported_features) || 0) & bit) !== 0;
+  const moving = cs.state === "opening" || cs.state === "closing";
+  const both = assumed_state === true || !["open", "closed", "opening", "closing"].includes(cs.state);
+  const halfway = cs.state === "open" && typeof at === "number" && at < 100;
+  const out = [];
+  if (can(1) && (both || halfway || cs.state === "closed" || cs.state === "closing")) out.push("cover_open");
+  if (can(8) && (moving || both)) out.push("cover_stop");
+  if (can(2) && (both || cs.state === "open" || cs.state === "opening")) out.push("cover_close");
+  return out;
+};
+
 export const minutesSince = (iso, now) => {
   const at = Date.parse(iso);
   return Number.isFinite(at) ? Math.max(0, (now - at) / 60000) : 0;
 };
 
-// Entities of the sensor's own device that the card uses on their own: its battery and its lock (a smart lock's
-// door sensor, a window with a locking handle). The registry is indexed once per registry object; whether a sensor
-// is a battery is read from its current state at each lookup, so a sensor whose state comes in late is still found.
+// Entities of the sensor's own device that the card uses on their own: its battery, its lock (a smart lock's door
+// sensor, a window with a locking handle) and its garage door or gate, only when it has a single one: an opener that
+// drives several doors does not tell which one the sensor watches. The registry is indexed once per registry object;
+// whether a sensor is a battery is read from its current state at each lookup, so a sensor whose state comes in late
+// is still found.
 export const _related = new WeakMap();
 export const relatedOf = (hass, id, kind) => {
   const reg = hass?.entities;
   if (!reg) return null;
   let map = _related.get(reg);
   if (!map) {
-    map = { sensors: {}, lock: {} };
+    map = { sensors: {}, covers: {}, lock: {} };
     for (const e of Object.values(reg)) {
       if (!e.device_id) continue;
       if (e.entity_id.startsWith("sensor.")) (map.sensors[e.device_id] ||= []).push(e.entity_id);
+      if (e.entity_id.startsWith("cover.")) (map.covers[e.device_id] ||= []).push(e.entity_id);
       if (e.entity_id.startsWith("lock.")) map.lock[e.device_id] ??= e.entity_id;
     }
     _related.set(reg, map);
@@ -55,10 +74,14 @@ export const relatedOf = (hass, id, kind) => {
   const dev = reg[id]?.device_id;
   if (!dev) return null;
   if (kind === "lock") return map.lock[dev] || null;
+  if (kind === "cover") {
+    const doors = (map.covers[dev] || []).filter((c) => ["garage", "gate"].includes(hass.states[c]?.attributes?.device_class));
+    return doors.length === 1 ? doors[0] : null;
+  }
   return (map.sensors[dev] || []).find((s) => hass.states[s]?.attributes?.device_class === "battery") || null;
 };
 
-export const OPTION_KEYS = ["lock", "doorbell", "battery", "handle", "climate", "power", "pet", "breakers", "vibration", "open_alert"];
+export const OPTION_KEYS = ["lock", "cover", "doorbell", "battery", "handle", "climate", "power", "pet", "breakers", "vibration", "open_alert"];
 
 // A vibration sensor (a binary sensor, on = shaking) reports a vibration.
 export const vibOn = (s) => s?.state === "on";
@@ -77,12 +100,16 @@ export const itemOf = (hass, entry, card = {}) => {
   const own = (k) => (o[k] === false ? null : o[k] || relatedOf(hass, id, k));
   const lockId = own("lock");
   const ls = lockId ? hass.states[lockId] : null;
+  const type = typeOf(id, s, conf.opening_type ?? card.opening_type);
+  // What drives the opening: the entity itself when it is a cover, else the device's own one for a garage door or a gate.
+  const isCover = String(id).startsWith("cover.");
+  const coverId = o.cover === false ? null : o.cover || (isCover ? id : type === "garage" || type === "gate" ? relatedOf(hass, id, "cover") : null);
   const alert = Number(o.open_alert ?? 10);
   const vs = o.vibration ? hass.states[o.vibration] : null;
   return {
     id,
     s,
-    type: typeOf(id, s, conf.opening_type ?? card.opening_type),
+    type,
     pos,
     name: conf.name || s?.attributes?.friendly_name || id,
     since: pos === "tilt" && hs ? hs.last_changed : s?.last_changed,
@@ -90,6 +117,8 @@ export const itemOf = (hass, entry, card = {}) => {
     ls,
     lockState: lockOf(ls),
     lockSince: ls?.last_changed,
+    cover: coverId,
+    cs: coverId ? hass?.states?.[coverId] : null,
     handle: o.handle || null,
     doorbell: o.doorbell || null,
     battery: own("battery"),
@@ -101,7 +130,7 @@ export const itemOf = (hass, entry, card = {}) => {
     vib: vibOn(vs),
     breakers: Array.isArray(o.breakers) ? o.breakers : [],
     alertMin: Number.isFinite(alert) ? alert : 10,
-    readOnly: String(id).startsWith("cover."),
+    readOnly: isCover,
   };
 };
 

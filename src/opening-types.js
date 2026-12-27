@@ -19,8 +19,7 @@ export const TYPES = [
   "hopper",
   "electrical_panel",
 ];
-// Shown read only: a garage door's contact sensor, and the garage doors and gates of the overview (their controls
-// live in the cover card).
+// Garage doors and gates: driven from the opening card through their cover, shown read only in the overview.
 export const EXTRA_TYPES = ["garage", "gate"];
 export const ALL_TYPES = [...TYPES, ...EXTRA_TYPES];
 export const WINDOWS = new Set(["window", "window_double", "window_tilt", "window_sliding", "hopper"]);

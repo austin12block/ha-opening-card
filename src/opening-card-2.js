@@ -3,12 +3,19 @@
 // ---------------------------------------------------------------------------
 import { ICONS, svgIcon, typeIcon } from "./icons.js";
 import { esc } from "./strings.js";
-import { autoEntities, canUnlatch, isAjar } from "./states.js";
+import { autoEntities, canUnlatch, coverActions, isAjar } from "./states.js";
 import { dayOf, fmtTime, startOfDay } from "./durations.js";
 import { PLACES } from "./banner-scene.js";
 import { SCENE_STYLE } from "./illustrations.js";
 import { BANNER_STYLE, BASE_STYLE, BODY_STYLE, DIALOG_STYLE } from "./styles.js";
 import { OpeningBase } from "./base-card.js";
+
+// The buttons of a cover: icon, label, service, and the question asked first (stopping never asks).
+export const COVER_BUTTONS = {
+  cover_open: { icon: ICONS.arrow_up, key: "unlatch", service: "open_cover", ask: "confirm_unlatch" },
+  cover_stop: { icon: ICONS.stop, key: "stop", service: "stop_cover" },
+  cover_close: { icon: ICONS.arrow_down, key: "close", service: "close_cover", ask: "confirm_close" },
+};
 
 export class OpeningCard extends OpeningBase {
   static getConfigElement() {
@@ -176,7 +183,7 @@ export class OpeningCard extends OpeningBase {
   // ---- Buttons --------------------------------------------------------------------
 
   _actions(it) {
-    const out = [];
+    const out = coverActions(it.cs).map((a) => this._button(a, COVER_BUTTONS[a].icon, COVER_BUTTONS[a].key));
     if (it.ls && !it.readOnly && it.lockState !== "unavailable") {
       const locked = it.lockState === "locked";
       // No Lock button while the door stands open: the bolt would be thrown into the void.
@@ -196,6 +203,12 @@ export class OpeningCard extends OpeningBase {
     const it = this._items()[0];
     if (!it) return;
     if (action === "history") return this._moreInfo(it.id);
+    const cover = COVER_BUTTONS[action];
+    if (cover) {
+      const run = () => this._call("cover", cover.service, { entity_id: it.cover });
+      if (!cover.ask || this._config.confirm === false) return run();
+      return this._ask(this._t(cover.ask, { name: it.name }), this._t(cover.key), run);
+    }
     if (action === "lock") return this._call("lock", "lock", { entity_id: it.lock });
     if (action === "unlock" || action === "unlatch") {
       const service = action === "unlock" ? "unlock" : "open";

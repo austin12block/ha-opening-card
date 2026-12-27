@@ -24,7 +24,7 @@
 
 Lovelace cards for Home Assistant's **doors, windows and electrical panel**. Each opening is drawn as a little animated picture of its own kind — front door, interior door, French door, sliding patio door, wicket gate, pet flap, trapdoor, windows of every kind, electrical panel — that opens with its contact sensor, next to what goes with it: its lock (with Lock, Unlock and Open buttons), its window handle (open, tilted, closed), its doorbell, its battery, the heating it pauses, an **open-too-long alert** and **today's timeline** of its openings. An overview shows every door and window of the house at once, with filters and a journal of the day.
 
-The cards read standard entities only (`binary_sensor` of the `door`, `window`, `opening` and `garage_door` classes, `lock`, `event`, `climate`, `sensor`), so they work with every integration that provides them. Garage doors and gates are controlled by [ha-cover-card](https://github.com/juju35/ha-cover-card); the overview shows them read only.
+The cards read standard entities only (`binary_sensor` of the `door`, `window`, `opening` and `garage_door` classes, `cover`, `lock`, `event`, `climate`, `sensor`), so they work with every integration that provides them. The full and mini cards also open, stop and close garage doors and gates; the overview shows them read only.
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-opening-card&category=plugin)
 
@@ -35,10 +35,11 @@ The cards read standard entities only (`binary_sensor` of the `door`, `window`, 
 ## Features
 
 - Four cards: a full **Opening Card** (`custom:opening-card`), its **Opening Mini Card** (`custom:opening-mini-card`), an **Opening Overview Card** (`custom:opening-overview-card`) and an **Opening Journal Card** (`custom:opening-journal-card`)
-- **14 kinds of openings drawn**: front door, interior door, French door (one or two leaves), sliding patio door, wicket gate, pet flap, trapdoor, window (one or two sashes), tilt-and-turn window, sliding window, hopper window and electrical panel — plus garage doors and gates, shown read only
+- **14 kinds of openings drawn**: front door, interior door, French door (one or two leaves), sliding patio door, wicket gate, pet flap, trapdoor, window (one or two sashes), tilt-and-turn window, sliding window, hopper window and electrical panel — plus garage doors and gates
 - The kind of opening is **found on its own** from the device class and the name (*Front door*, *Porte-fenêtre*, *Baie vitrée*, *Chatière*, *Oscillo-battant*, *Soufflet*, *Tableau électrique*, *Kippfenster*, *Balkontür*…), and forced with `opening_type`
 - The picture **opens with the contact**, animated as it happens: the leaf swings on its hinges, the patio door slides, the sash tilts, the flap swings; while open it stirs gently in the draught, and the room behind lights up warm. Night picture with a dark Home Assistant theme
 - **Lock**: its state on a tile, how long it has been locked or unlocked, and its buttons — *Lock*, *Unlock* and *Open* (unlatch, for the locks that support it), unlocking and opening asking first in a popup at the top of the card; no *Lock* nor *Open* while the door stands open. The lock of the sensor's own device is used when none is set
+- **Garage door and gate**: *Open*, *Stop* and *Close* buttons, those its `cover` supports in its present state; opening and closing ask first in the popup
 - **Window handle** (a sensor reporting open / tilted / closed): a tilted window is drawn tilted and said *Tilted*
 - **Vibration** (optional, `vibration`): a vibration sensor paired with the opening — a closed door or window being shaken (knocked, forced) turns amber with a *Vibration* pill, its picture trembles between amber marks, a tile gives the last vibration, and every vibration of the day shows as an amber dot on the timeline and in the Journal
 - **Open-too-long alert**: an opening open longer than `open_alert` minutes (10 by default) turns red, its icon pulses and a line says for how long
@@ -115,7 +116,7 @@ Or manually:
 
 ### Visual editor
 
-Edit a dashboard, click **Add card** and search for **Opening**. The full and mini cards start with your first door or window sensor, the overview and journal cards with every one of them. Pick the sensor, its kind, its lock, handle, doorbell, battery, heating, power, pet and vibration sensor, the alert delay, the parts to show, the illustration theme and the language. The preview updates live. The breakers of an electrical panel and the per-opening options of the overview are set in YAML (**YAML only** below); the editor keeps them.
+Edit a dashboard, click **Add card** and search for **Opening**. The full and mini cards start with your first door or window sensor, the overview and journal cards with every one of them. Pick the sensor, its kind, its lock, garage door control, handle, doorbell, battery, heating, power, pet and vibration sensor, the alert delay, the parts to show, the illustration theme and the language. The preview updates live. The breakers of an electrical panel and the per-opening options of the overview are set in YAML (**YAML only** below); the editor keeps them.
 
 ### Minimal
 
@@ -155,6 +156,14 @@ climate: climate.bedroom
 
 ```yaml
 type: custom:opening-card
+entity: binary_sensor.garage_door_contact
+opening_type: garage
+cover: cover.garage_door
+lock: lock.garage_door
+```
+
+```yaml
+type: custom:opening-card
 entity: binary_sensor.electrical_panel
 power: sensor.house_power
 breakers:
@@ -187,10 +196,11 @@ open_alert: 15
 
 | Option | Card | Default | Description |
 |---|---|---|---|
-| `entity` | card, mini | — | The door or window: a `binary_sensor` (on = open), a `sensor` reporting open / tilted / closed (a window handle), or a `cover` (read only) |
+| `entity` | card, mini | — | The door or window: a `binary_sensor` (on = open), a `sensor` reporting open / tilted / closed (a window handle), or a `cover` |
 | `name` | card, mini | Friendly name | Name shown in the header |
 | `opening_type` | card, mini | Found from the device class and the name | Kind of opening drawn: `entry`, `interior`, `french_single`, `french`, `sliding`, `wicket`, `pet`, `trapdoor`, `window`, `window_double`, `window_tilt`, `window_sliding`, `hopper`, `electrical_panel`, `garage` or `gate` |
 | `lock` | all | The lock of the sensor's own device | The opening's lock: its state on a tile, the Lock / Unlock / Open buttons, and its unlocked time on the timeline; `false` turns it off |
+| `cover` | card, mini | The `entity` when it is a `cover`, else the garage door or gate of the sensor's own device (when it has only one) | The `cover` the Open / Stop / Close buttons drive, for a garage door or a gate watched by a contact sensor; `false` removes the buttons |
 | `handle` | all | — | A window handle sensor (open / tilted / closed): a tilted window is drawn and said tilted |
 | `doorbell` | card, mini | — | An `event` or `binary_sensor` doorbell: the time of its last ring |
 | `battery` | all | The battery of the sensor's own device | A battery sensor (%): red under 20 %, amber under 35 %; `false` hides it |
@@ -201,7 +211,7 @@ open_alert: 15
 | `vibration` | all | — | A vibration `binary_sensor` (on = vibration, e.g. the `vibration` class): while it reports one, a closed opening turns amber (*Vibration*, right after the alerts in the overview, counted in its pill) and its picture trembles; an open one keeps its state. A tile gives *Detected* or *Calm* with the time, and the day's vibrations are amber dots on the timeline and in the Journal (*Last vibration*) |
 | `open_alert` | all | `10` | Minutes after which an open opening turns into an alert (red, pulsing icon, alert line); `0` turns the alert off |
 | `show_history` | card, mini | `true` | Today's timeline (number of openings, total open time, 24-hour bar) |
-| `confirm` | card, mini | `true` | Ask in a popup before unlocking or opening (unlatching) the lock; locking never asks |
+| `confirm` | card, mini | `true` | Ask in a popup before unlocking or opening (unlatching) the lock, and before opening or closing a garage door or a gate; locking and stopping never ask |
 | `zoom` | mini | `true` | Detail button at the top right of the mini card: it unfolds the full card (with the same options, all of them also in the mini card's editor) and folds it back; a click outside the card folds it too. `false` removes the button |
 | `title` | overview, journal | "Openings" | Card title |
 | `entities` | overview, journal | Every door, window and opening sensor | The openings shown: entity ids, or objects with `entity` and its own options (`name`, `opening_type`, `lock`, `handle`, `battery`, `vibration`, `open_alert`) — **YAML only** for the objects. Hidden, disabled and diagnostic entities are left out of the automatic list |
